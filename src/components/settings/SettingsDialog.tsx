@@ -1,3 +1,4 @@
+import { Capacitor, registerPlugin } from '@capacitor/core'
 import clsx from 'clsx'
 import { useRef, useState, type ReactNode } from 'react'
 import {
@@ -5,6 +6,7 @@ import {
   IconDataOutline16,
   IconDownloadOutline16,
   IconFollowsystemOutline16,
+  IconInfoOutline16,
   IconLightOutline16,
   IconSettingsOutline16,
   IconUploadOutline14,
@@ -52,6 +54,7 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode
     icon: <IconSettingsOutline16 />,
   },
   { value: 'data', label: 'settingDialogAsideDataOptionLabel', icon: <IconDataOutline16 /> },
+  { value: 'about', label: 'settingDialogAsideAboutOptionLabel', icon: <IconInfoOutline16 /> },
 ]
 
 const SettingsContent = () => {
@@ -101,6 +104,8 @@ const SettingsContent = () => {
               <TtsVoiceSetting />
               <LocationSetting />
             </>
+          ) : section === 'about' ? (
+            <AboutSection />
           ) : (
             <>
               <ApiKeyField editor={apiKeyEditor} />
@@ -203,6 +208,58 @@ const useHistoryDelete = () => {
     },
     confirm,
   }
+}
+
+/** 关于：应用名、版本、作者，以及开源与隐私说明 */
+const AboutSection = () => {
+  const t = useTranslate()
+  const version =
+    document.querySelector('meta[name="application-version"]')?.getAttribute('content') ?? '—'
+  return (
+    <>
+      <SettingCell
+        label={t('aboutAppName')}
+        status={null}
+        action={<span className={styles.description}>{t('appName')}</span>}
+      />
+      <SettingCell
+        label={t('aboutVersion')}
+        status={null}
+        action={<span className={styles.description}>v{version}</span>}
+      />
+      <SettingCell
+        label={t('aboutAuthor')}
+        status={null}
+        action={<span className={styles.description}>{t('aboutAuthorName')}</span>}
+      />
+      <SettingCell
+        label={t('aboutWechat')}
+        status={null}
+        action={<span className={styles.description}>{t('aboutWechatValue')}</span>}
+      />
+      <SettingCell
+        label={t('aboutWebsite')}
+        status={null}
+        action={
+          <a className={styles.aboutLink} href="https://141352.xyz" rel="noreferrer">
+            141352.xyz
+          </a>
+        }
+      />
+      <SettingCell
+        label={t('aboutOpenSource')}
+        description={t('aboutOpenSourceDescription')}
+        status={null}
+        action={null}
+      />
+      <SettingCell
+        label={t('aboutPrivacy')}
+        description={t('aboutPrivacyDescription')}
+        status={null}
+        action={null}
+      />
+    </>
+  )
 }
 
 const LocationSetting = () => {
@@ -524,12 +581,11 @@ const ExportHistory = ({ disabled }: { disabled: boolean }) => {
     setStatus(null)
     try {
       const { name, blob } = await exportHistory()
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = name
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      if (Capacitor.isNativePlatform()) {
+        await saveArchive(name, blob, t('historyExportShareTitle'))
+      } else {
+        downloadBlob(name, blob)
+      }
     } catch (error) {
       setStatus(errorStatus('historyExportFailed', error))
     } finally {
@@ -557,3 +613,59 @@ const ExportHistory = ({ disabled }: { disabled: boolean }) => {
     />
   )
 }
+
+const downloadBlob = (name: string, blob: Blob) => {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
+type SaveFilePlugin = {
+  saveToDownloads(options: {
+    filename: string
+    data: string
+    mimeType?: string
+  }): Promise<{ name: string }>
+}
+
+const SaveFile = registerPlugin<SaveFilePlugin>('SaveFile')
+
+/** Android 优先用原生写入系统「下载」目录；旧系统或失败时退回分享面板。 */
+const saveArchive = async (name: string, blob: Blob, dialogTitle: string) => {
+  const data = await blobToBase64(blob)
+  try {
+    await SaveFile.saveToDownloads({ filename: name, data, mimeType: 'application/zip' })
+    showToast({ key: 'historyExportSaved' })
+  } catch {
+    await shareArchive(name, data, dialogTitle)
+  }
+}
+
+/** Android WebView 不支持 blob 下载，写入缓存后交给系统分享面板保存。 */
+const shareArchive = async (name: string, data: string, dialogTitle: string) => {
+  const [{ Filesystem, Directory }, { Share }] = await Promise.all([
+    import('@capacitor/filesystem'),
+    import('@capacitor/share'),
+  ])
+  const { uri } = await Filesystem.writeFile({
+    path: name,
+    data,
+    directory: Directory.Cache,
+  })
+  await Share.share({ title: name, files: [uri], dialogTitle })
+}
+
+const blobToBase64 = (blob: Blob): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : ''
+      const separator = result.indexOf(',')
+      resolve(separator >= 0 ? result.slice(separator + 1) : '')
+    }
+    reader.onerror = () => reject(reader.error ?? new Error('Failed to read export'))
+    reader.readAsDataURL(blob)
+  })

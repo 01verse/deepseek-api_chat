@@ -14,7 +14,7 @@ export const en = {
     'Chats or attachments have not been saved locally. Retry before closing this page.',
   sessionDeleteFailed: 'Unable to delete this chat. Please try again.',
   settings: 'Settings',
-  appName: 'API usage demo',
+  appName: '零一宇宙',
   deleteSessionModalContentTitle: 'Delete chat?',
   deleteSessionWithFilesDescription:
     'This chat and its uploaded files will be permanently deleted and cannot be recovered. Delete this chat?',
@@ -99,6 +99,20 @@ export const en = {
   settingsLocationRegion: 'Select country or region',
   settingDialogAsideGeneralOptionLabel: 'General',
   settingDialogAsideDataOptionLabel: 'Data',
+  settingDialogAsideAboutOptionLabel: 'About',
+  aboutAppName: 'App name',
+  aboutVersion: 'Version',
+  aboutAuthor: 'Author',
+  aboutAuthorName: '零一宇宙',
+  aboutWechat: 'WeChat official account',
+  aboutWechatValue: 'Search: 梅花青石',
+  aboutWebsite: 'Author website',
+  aboutOpenSource: 'Open source & credits',
+  aboutOpenSourceDescription:
+    'Built on DeepSeek chat-demo (MIT License). Model service provided by DeepSeek.',
+  aboutPrivacy: 'Data & privacy',
+  aboutPrivacyDescription:
+    'API keys and chats are stored only on this device. Requests go directly to api.deepseek.com.',
   avatarMenuSettingsDialogThemeItemLabel: 'Theme',
   avatarMenuSettingsDialogThemeSelectLightOption: 'Light',
   avatarMenuSettingsDialogThemeSelectDarkOption: 'Dark',
@@ -122,6 +136,8 @@ export const en = {
   historyImportFailed:
     'File import failed. The file format may be invalid, or the ZIP file may use an older chat export format. Please export your chat history from DeepSeek again and retry the import.',
   historyExportFailed: 'Export failed: {message}',
+  historyExportShareTitle: 'Save or share chat history',
+  historyExportSaved: 'Saved to your Downloads folder',
   exportAllLabel: 'Export all chats',
   historyExportDescription:
     'Includes all chat history and locally stored images. Other attachments retain file details only. Your API Key is not included.',
@@ -178,4 +194,48 @@ export const en = {
   latestReminderLanguage: 'English',
   settingsLocaleZhCN: 'Simplified Chinese',
   settingsLocaleEnUS: 'English',
+  licenseLoading: 'Checking license...',
+  licenseTitle: 'Activate 零一宇宙',
+  licenseSubtitle: 'DeepSeek API edition',
+  licenseIntro:
+    'First use requires binding this device and activating a license. Activation codes are bound to this device and cannot be transferred.',
+  licenseNotFree:
+    'This app is not free: you need your own DeepSeek API Key, and model usage is billed by DeepSeek. The app provides no free quota.',
+  licenseStepsTitle: 'Steps',
+  licenseStep1: 'Copy the machine code below and open the activation page.',
+  licenseStep2:
+    'Read the notice and user agreement, wait 10 seconds, then agree and generate a code.',
+  licenseStep3: 'Copy the activation code, return here, enter it, and activate.',
+  licenseMachineCode: 'Machine code',
+  licenseCopy: 'Copy',
+  licenseCopied: 'Copied',
+  licenseOpenSite: 'Open activation page',
+  licenseCodeLabel: 'Activation code',
+  licenseCodePlaceholder: 'ZU-XXXX-XXXX-XXXX',
+  licenseActivate: 'Activate',
+  licenseActivating: 'Activating...',
+  licenseInvalidFormat: 'Invalid activation code format. Please check it and try again.',
+  licenseInvalid: 'Invalid activation code. Please verify it and try again.',
+  licenseDeviceMismatch: 'This activation code is bound to another device and cannot be used here.',
+  licenseNetworkError: 'Network error. Please check your connection and try again.',
+  licenseRateLimited: 'Too many requests. Please try again later.',
+  licenseServerError: 'The license service is temporarily unavailable. Please try again later.',
+  licenseDeviceError: 'Unable to read the device identifier. Please restart the app and try again.',
+  licenseRevokedTitle: 'License disabled',
+  licenseRevokedDescription:
+    'The license for this device has been disabled and the app can no longer be used. Contact the author if you have questions.',
+  licenseRevokedHint:
+    'If you believe this is a mistake, send the machine code below to the author to request restoration.',
+  licenseRetry: 'Check again',
+  licenseContact: 'Contact',
+  licenseWebsite: 'Author website: 141352.xyz',
+  updateAvailableTitle: 'New version available',
+  updateRequiredTitle: 'Update required',
+  updateAvailableDescription:
+    'Current version {current}, latest version {latest}. Download the new version for the latest features and fixes.',
+  updateRequired:
+    'This version is no longer supported. Please download the latest version to continue.',
+  updateNotesLabel: "What's new",
+  updateDownload: 'Download update',
+  updateLater: 'Later',
 } satisfies Record<keyof typeof zh, string>
