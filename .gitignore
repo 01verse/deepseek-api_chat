@@ -9,3 +9,30 @@ build/
 .env.*
 !.env.example
 tmp/
+
+# 签名密钥与本地配置：绝不可入库
+android/keystore/
+android/keystore.properties
+android/local.properties
+
+# Gradle / Kotlin 构建缓存
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/
+
+# Capacitor 生成物（由 cap sync 重新生成）
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/app/src/main/res/xml/config.xml
+
+# 授权服务器运行数据：含真实设备 ID、卡密、IP
+server/node_modules/
+server/data/
+server/.env
+server/.tmp-*/
+
+# 本地备份（含改动补丁、截图等临时产物）
+.env_backup/
