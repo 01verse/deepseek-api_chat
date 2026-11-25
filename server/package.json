@@ -1,0 +1,14 @@
+{
+  "name": "zero-universe-license-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "零一宇宙 App 激活、心跳与更新服务",
+  "scripts": {
+    "start": "node src/index.mjs",
+    "dev": "node --watch src/index.mjs"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}

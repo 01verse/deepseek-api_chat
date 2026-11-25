@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>零一宇宙 · 应用激活</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header class="brand">
+        <div class="brand-logo">零</div>
+        <div>
+          <h1>零一宇宙</h1>
+          <p>应用激活与使用授权</p>
+        </div>
+      </header>
+
+      <section class="card">
+        <h2>当前设备</h2>
+        <p class="muted">激活码将与这台设备的机器码绑定，不能转移到其他设备。</p>
+        <div class="code-row">
+          <code id="deviceCode">—</code>
+          <button id="copyDevice" class="ghost" type="button">复制机器码</button>
+        </div>
+        <p class="error" id="deviceError" hidden>
+          请从 App 的激活页面点击「打开授权网站」进入本页，否则无法获取机器码。
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>使用前须知</h2>
+        <ul class="notice-list">
+          <li>
+            <strong>本应用不是免费聊天服务。</strong>
+            应用需要连接 DeepSeek API 使用，请自备 API Key，并确保账户有余额。
+          </li>
+          <li>模型调用费用由 DeepSeek 按官方价格收取，与本应用开发者无关。</li>
+          <li>API Key、设置和聊天记录仅保存在你的设备上；激活状态会定期联网校验。</li>
+          <li>
+            使用小红书订单领取时，请填写<strong>完整订单编号</strong>和<strong>下单账号昵称</strong>。订单尚未来得及同步时，会先发放临时授权，作者核对订单后转为正式授权；逾期未审核或核验不通过的临时授权会自动停用。
+          </li>
+          <li>激活码仅限当前设备使用，禁止转让、共享、出售或批量领取。</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>使用协议</h2>
+        <div class="eula" id="eula" tabindex="0">
+          <h3>零一宇宙 App 使用协议</h3>
+          <p>更新日期：<span id="agreementDate">—</span></p>
+
+          <h3>一、服务说明</h3>
+          <p>
+            本应用是一款基于 DeepSeek 官方开源项目 chat-demo 构建的第三方客户端，与 DeepSeek
+            官方无隶属关系。应用本身提供聊天界面、本地数据管理和可选的语音等功能。
+          </p>
+
+          <h3>二、API 与费用</h3>
+          <p>
+            本应用不包含任何免费模型额度。使用前须自行在 DeepSeek 开放平台申请 API Key
+            并充值。聊天、语音、文件处理等请求按 DeepSeek 官方价格计费，费用由你直接支付给
+            DeepSeek。因余额不足、限流、服务调整等导致的不可用，本应用不承担责任。
+          </p>
+
+          <h3>三、数据与隐私</h3>
+          <p>
+            API Key、设置和聊天记录仅保存在本机。使用搜索、链接阅读、语音、文件上传等功能时，相关内容会发送至
+            DeepSeek API 处理。卸载应用或清理应用数据将导致本地记录丢失，请自行导出备份。
+          </p>
+
+          <h3>四、激活与设备绑定</h3>
+          <p>
+            激活码与当前设备的机器码绑定，仅限本人在该设备上使用，不可转让、共享或出售。为保障授权有效性，应用在使用期间会定期联网校验激活状态。
+          </p>
+          <p>
+            通过小红书订单领取时，需要填写订单编号和下单账号昵称。订单未同步时发放的临时授权会写入核验期限（默认 7 天）；作者核对订单后转为正式授权，逾期未审核或核验不通过的临时授权将被停用，绑定设备也会同时停用。
+          </p>
+
+          <h3>五、使用规范</h3>
+          <p>
+            不得破解、逆向、修改、二次分发本应用或绕过激活机制；不得批量领取、转售激活码或将其用于违法用途。违反者我们有权停用其激活码与设备授权，且不退还任何费用。
+          </p>
+
+          <h3>六、免责声明</h3>
+          <p>
+            本应用按“现状”提供，不对可用性、准确性或适销性作任何明示或默示保证。因使用本应用产生的任何直接或间接损失，开发者不承担责任。
+          </p>
+
+          <h3>七、协议变更与终止</h3>
+          <p>
+            我们可能更新本协议与应用功能。激活状态被停用后，应用将无法继续使用。如有疑问，可通过微信公众号「梅花青石」联系作者。
+          </p>
+
+          <p>勾选下方复选框并生成激活码，即表示你已阅读并同意本协议。</p>
+        </div>
+        <p class="muted">协议版本：<span id="agreementVersion">—</span></p>
+
+        <label class="agree">
+          <input id="agree" type="checkbox" disabled />
+          <span>我已阅读并同意以上协议</span>
+        </label>
+        <p class="countdown" id="countdown">正在加载…</p>
+
+        <div class="field" id="inviteField" hidden>
+          <label for="invite">订单编号 / 激活凭证</label>
+          <input
+            id="invite"
+            type="text"
+            autocomplete="off"
+            autocapitalize="characters"
+            placeholder="粘贴小红书订单编号 / 卡密 / 邀请口令"
+          />
+          <p class="muted">
+            推荐复制小红书「我的订单」中的完整订单编号。订单尚未同步时，请同时填写下方的下单账号昵称，即可先领取临时授权。
+          </p>
+        </div>
+
+        <div class="field" id="nicknameField" hidden>
+          <label for="nickname">下单账号昵称</label>
+          <input
+            id="nickname"
+            type="text"
+            autocomplete="off"
+            maxlength="40"
+            placeholder="填写下单账号在小红书的昵称"
+          />
+          <p class="muted">
+            昵称用于核对订单归属，防止订单号被他人抢先使用；填写错误会导致领取失败或临时授权被停用。
+          </p>
+        </div>
+
+        <button id="claim" class="primary" type="button" disabled>领取授权</button>
+        <p class="error" id="claimError" hidden></p>
+      </section>
+
+      <section class="card success" id="result" hidden>
+        <h2 id="resultTitle">授权已生成</h2>
+        <p class="muted">复制下面的激活码，回到 App 粘贴并点击「激活」。</p>
+        <div class="code-row">
+          <code id="activationCode">—</code>
+          <button id="copyCode" class="ghost" type="button">复制激活码</button>
+        </div>
+        <p class="muted" id="resultHint"></p>
+      </section>
+
+      <footer>
+        微信公众号：梅花青石 · 作者官网：<a href="https://141352.xyz" rel="noreferrer">141352.xyz</a>
+        <br />
+        激活码与当前设备绑定，请勿在不同设备间共享。
+      </footer>
+    </main>
+    <script src="/activate.js"></script>
+  </body>
+</html>

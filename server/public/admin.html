@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>零一宇宙 · 授权管理</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/admin.css" />
+  </head>
+  <body class="admin-body">
+    <div class="page admin-page">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-logo">零</div>
+          <div class="brand-text">
+            <h1>零一宇宙</h1>
+            <p>授权管理后台</p>
+          </div>
+        </div>
+
+        <nav class="tabs" aria-label="后台导航">
+          <button class="tab active" type="button" data-tab="overview">概览</button>
+          <button class="tab" type="button" data-tab="codes">激活码</button>
+          <button class="tab" type="button" data-tab="orders">
+            激活审核
+            <span class="tab-badge" id="ordersBadge" hidden>0</span>
+          </button>
+          <button class="tab" type="button" data-tab="invites">卡密 / 口令</button>
+          <button class="tab" type="button" data-tab="release">版本发布</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <label class="search-box" title="搜索订单号、昵称、机器码或 IP">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.2-3.2"></path>
+            </svg>
+            <input id="globalSearch" placeholder="搜索订单 / 昵称 / 机器码 / IP" />
+          </label>
+          <div class="notify">
+            <button id="notifyBell" class="icon-btn" type="button" aria-label="查看通知">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"></path>
+                <path d="M10.3 21a2 2 0 0 0 3.4 0"></path>
+              </svg>
+              <span class="notify-dot" id="notifyDot" hidden></span>
+            </button>
+            <div class="notify-panel" id="notifyPanel" hidden>
+              <div class="notify-head">
+                <strong>通知中心</strong>
+                <span class="muted" id="notifyCount"></span>
+              </div>
+              <div class="notify-items" id="notifyItems"></div>
+            </div>
+          </div>
+          <button id="logout" class="ghost slim" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <path d="m16 17 5-5-5-5"></path>
+              <path d="M21 12H9"></path>
+            </svg>
+            退出
+          </button>
+        </div>
+      </header>
+
+      <section id="loginView" class="login-card card" hidden>
+        <div class="login-badge">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="4" y="10" width="16" height="11" rx="2"></rect>
+            <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+          </svg>
+        </div>
+        <h2>管理后台登录</h2>
+        <p class="muted">输入管理员密码，查看授权、设备与版本运营数据。</p>
+        <form id="loginForm">
+          <div class="field">
+            <label for="password">管理员密码</label>
+            <input id="password" type="password" autocomplete="current-password" required />
+          </div>
+          <button class="primary" type="submit">登录</button>
+          <p class="error" id="loginError" hidden></p>
+        </form>
+      </section>
+
+      <div id="appView" hidden>
+        <section id="tab-overview" class="tab-panel">
+          <div class="overview-head">
+            <div>
+              <h2 class="section-title">运营概览</h2>
+              <p class="muted" id="overviewUpdated">正在加载数据…</p>
+            </div>
+            <button id="refreshOverview" class="ghost slim" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.6-6.4"></path>
+                <path d="M21 3v6h-6"></path>
+              </svg>
+              刷新
+            </button>
+          </div>
+
+          <div class="stat-grid" id="stats"></div>
+
+          <div class="dash-grid">
+            <article class="card chart-card">
+              <div class="card-head">
+                <div>
+                  <h2>近 7 日激活趋势</h2>
+                  <p class="muted">按首次激活与新增设备统计（北京时间）</p>
+                </div>
+                <span class="badge" id="trendDelta">—</span>
+              </div>
+              <div id="trendChart" class="chart"></div>
+              <div id="trendFallback" class="chart-fallback" hidden></div>
+            </article>
+
+            <aside class="card quick-card">
+              <div class="card-head">
+                <h2>快捷操作</h2>
+                <span class="muted">常用动作一步直达</span>
+              </div>
+              <div class="quick-actions">
+                <button class="quick-action" type="button" data-quick="invites">
+                  <span class="quick-icon brand">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1a2 2 0 0 0 0 4v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1a2 2 0 0 0 0-4V9Z"></path>
+                      <path d="M13 7v2"></path>
+                      <path d="M13 15v2"></path>
+                    </svg>
+                  </span>
+                  <span class="quick-text">
+                    <strong>生成激活码</strong>
+                    <small>批量生成卡密 / 邀请口令</small>
+                  </span>
+                  <svg class="quick-arrow" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m9 18 6-6-6-6"></path>
+                  </svg>
+                </button>
+                <button class="quick-action" type="button" data-quick="release">
+                  <span class="quick-icon green">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.9-1 .8-2.6-.2-3.6-1-1-2.3-1-2.8.6Z"></path>
+                      <path d="m12 15-3-3a22 22 0 0 1 2-3.9A12.8 12.8 0 0 1 22 2c0 2.9-.9 7.5-6 11a22 22 0 0 1-4 2Z"></path>
+                      <path d="M9 12H4s.5-2.8 2-4c1.7-1.4 5 0 5 0"></path>
+                      <path d="M12 15v5s2.8-.5 4-2c1.4-1.7 0-5 0-5"></path>
+                    </svg>
+                  </span>
+                  <span class="quick-text">
+                    <strong>发布新版本</strong>
+                    <small>更新下载地址与更新说明</small>
+                  </span>
+                  <svg class="quick-arrow" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m9 18 6-6-6-6"></path>
+                  </svg>
+                </button>
+                <button class="quick-action" type="button" data-quick="review">
+                  <span class="quick-icon orange">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <rect x="5" y="4" width="14" height="17" rx="2"></rect>
+                      <path d="M9 4.5V3h6v1.5"></path>
+                      <path d="m9 12 2 2 4-4"></path>
+                      <path d="M9 18h6"></path>
+                    </svg>
+                  </span>
+                  <span class="quick-text">
+                    <strong>处理待审核</strong>
+                    <small id="quickPendingText">暂无待审核订单</small>
+                  </span>
+                  <span class="quick-count" id="quickPending" hidden>0</span>
+                </button>
+              </div>
+              <div class="todo-block">
+                <div class="card-head">
+                  <h3>待处理事项</h3>
+                </div>
+                <ul id="todoList" class="todo-list"></ul>
+              </div>
+            </aside>
+          </div>
+
+          <div class="dash-grid">
+            <article class="card">
+              <div class="card-head">
+                <div>
+                  <h2>最新激活记录</h2>
+                  <p class="muted">最近 8 条首次激活</p>
+                </div>
+                <button class="link-btn" type="button" data-quick="all-codes">查看全部</button>
+              </div>
+              <div class="table-wrap recent-table">
+                <table class="compact-table">
+                  <thead>
+                    <tr>
+                      <th>激活码</th>
+                      <th>设备 / IP</th>
+                      <th>来源</th>
+                      <th>激活时间</th>
+                      <th>状态</th>
+                    </tr>
+                  </thead>
+                  <tbody id="recentActivations"></tbody>
+                </table>
+              </div>
+            </article>
+
+            <article class="card version-card">
+              <div class="card-head">
+                <div>
+                  <h2>版本管理</h2>
+                  <p class="muted">App 在线更新与历史归档</p>
+                </div>
+                <span id="versionStatusBadge"></span>
+              </div>
+              <div id="versionCurrent" class="version-current"></div>
+              <details class="notes-details" id="versionNotesWrap" hidden>
+                <summary>
+                  更新说明
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6"></path>
+                  </svg>
+                </summary>
+                <div id="versionNotes" class="version-notes"></div>
+              </details>
+              <div class="history-block">
+                <div class="card-head">
+                  <h3>历史版本</h3>
+                  <span class="muted" id="versionHistoryCount"></span>
+                </div>
+                <ul id="versionHistory" class="version-history"></ul>
+              </div>
+              <button class="ghost slim full" type="button" data-quick="release">
+                管理发布信息
+              </button>
+            </article>
+          </div>
+
+          <div class="dash-grid triple">
+            <article class="card system-card" id="systemCard">
+              <div class="card-head">
+                <div>
+                  <h2>系统运行状态</h2>
+                  <p class="muted">进程指标 · 自本次启动</p>
+                </div>
+                <span id="systemStatus" class="status-pill ok">
+                  <span class="status-dot"></span>
+                  运行正常
+                </span>
+              </div>
+              <div class="metric-grid">
+                <div class="mini-metric">
+                  <span>运行时长</span>
+                  <strong id="sysUptime">—</strong>
+                </div>
+                <div class="mini-metric">
+                  <span>累计请求</span>
+                  <strong id="sysRequests">—</strong>
+                </div>
+                <div class="mini-metric">
+                  <span>本分钟请求</span>
+                  <strong id="sysMinute">—</strong>
+                </div>
+                <div class="mini-metric">
+                  <span>平均响应</span>
+                  <strong id="sysLatency">—</strong>
+                </div>
+                <div class="mini-metric">
+                  <span>5xx / 4xx</span>
+                  <strong id="sysErrors">—</strong>
+                </div>
+                <div class="mini-metric">
+                  <span>内存 / 负载</span>
+                  <strong id="sysMemory">—</strong>
+                </div>
+              </div>
+              <div class="subsection">
+                <h3>接口调用量</h3>
+                <div id="routeMetrics" class="route-list"></div>
+              </div>
+              <div class="subsection">
+                <h3>
+                  访问来源 IP TOP5
+                  <span class="muted">未接入归属地库</span>
+                </h3>
+                <div id="topIps" class="ip-list"></div>
+              </div>
+            </article>
+
+            <article class="card platform-card">
+              <div class="card-head">
+                <div>
+                  <h2>设备平台分布</h2>
+                  <p class="muted">按最近一次心跳识别</p>
+                </div>
+              </div>
+              <div id="platformChart" class="chart donut"></div>
+              <div id="platformFallback" class="chart-fallback" hidden></div>
+              <div id="platformLegend" class="platform-legend"></div>
+            </article>
+
+            <article class="card security-card" id="securityCard">
+              <div class="card-head">
+                <div>
+                  <h2>运维与安全</h2>
+                  <p class="muted">异常提醒与最近操作</p>
+                </div>
+                <span class="shield-icon">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path>
+                    <path d="m9 12 2 2 4-4"></path>
+                  </svg>
+                </span>
+              </div>
+              <div id="alertsList" class="alert-list"></div>
+              <div class="subsection">
+                <div class="card-head">
+                  <h3>最近操作</h3>
+                  <span class="muted">最近 5 条</span>
+                </div>
+                <ul id="auditList" class="audit-list"></ul>
+              </div>
+            </article>
+          </div>
+
+          <details class="card more-card">
+            <summary>
+              更多数据
+              <span class="muted">临时授权、停用设备、IP 封禁等低频指标</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"></path>
+              </svg>
+            </summary>
+            <div id="extraStats" class="stat-grid extra"></div>
+          </details>
+        </section>
+
+        <section id="tab-codes" class="tab-panel" hidden>
+          <div class="card">
+            <div class="toolbar">
+              <div class="field inline grow">
+                <label for="codeQuery">搜索</label>
+                <input id="codeQuery" placeholder="激活码或机器码" />
+              </div>
+              <div class="field inline">
+                <label for="codeStatus">状态</label>
+                <select id="codeStatus">
+                  <option value="">全部</option>
+                  <option value="active">正常</option>
+                  <option value="revoked">已停用</option>
+                </select>
+              </div>
+              <button id="refreshCodes" class="ghost" type="button">刷新</button>
+            </div>
+            <div class="table-wrap codes-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>激活码</th>
+                    <th>机器码</th>
+                    <th>状态</th>
+                    <th>来源</th>
+                    <th>创建时间</th>
+                    <th>最近校验</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="codesBody"></tbody>
+              </table>
+            </div>
+            <p class="muted">拉黑会同时停用该激活码和绑定的机器码，App 下次心跳时将被阻断。</p>
+          </div>
+        </section>
+
+        <section id="tab-orders" class="tab-panel" hidden>
+          <div class="card">
+            <h2>激活审核（激活页）</h2>
+            <p class="muted prose">
+              买家在激活页填写订单编号和下单账号昵称领取。订单未同步时会先发放
+              <strong id="provisionalWindow">7 天</strong>临时授权；导入订单且昵称一致时自动转为正式授权。昵称不一致或逾期未审核的记录会留在下方待审核列表，核对订单号、机器码、激活时间和 IP 后点「通过」或「驳回」；逾期停用的授权之后仍可人工通过恢复。
+            </p>
+            <form id="orderForm" class="form-narrow">
+              <div class="import-head">
+                <label for="orderText">订单编号 + 下单账号昵称</label>
+                <div class="tiny-actions">
+                  <button class="ghost tiny" type="button" id="orderPaste">粘贴</button>
+                  <button class="ghost tiny" type="button" id="orderClear">清空</button>
+                </div>
+              </div>
+              <textarea
+                id="orderText"
+                rows="5"
+                placeholder="P758707419707206451 小明&#10;P758707419707206452 阿青&#10;&#10;也支持逗号分隔：P758707419707206451,小明；只粘贴订单号也可以，但建议带上昵称"
+                required
+              ></textarea>
+              <div class="import-note-row">
+                <div class="field import-note">
+                  <label for="orderNote">备注（可选，应用到本批订单）</label>
+                  <input id="orderNote" placeholder="例如：2026-11-20 小红书批次" />
+                </div>
+                <button class="primary slim" type="submit">导入并核验</button>
+              </div>
+              <p class="muted import-result" id="orderImportResult"></p>
+            </form>
+          </div>
+          <div class="card">
+            <div class="toolbar">
+              <div class="field inline grow">
+                <label for="orderQuery">搜索</label>
+                <input id="orderQuery" placeholder="订单号 / 昵称 / 机器码 / 激活码" />
+              </div>
+              <div class="field inline">
+                <label for="orderStatus">状态</label>
+                <select id="orderStatus">
+                  <option value="">全部</option>
+                  <option value="pending">待审核（临时 + 过期）</option>
+                  <option value="provisional">待审核（临时授权）</option>
+                  <option value="expired">临时授权已过期</option>
+                  <option value="rejected">已驳回</option>
+                  <option value="unused">未领取</option>
+                  <option value="used">已核验</option>
+                  <option value="revoked">已停用</option>
+                </select>
+              </div>
+              <button id="refreshOrders" class="ghost" type="button">刷新</button>
+            </div>
+            <div class="table-wrap orders-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>订单号</th>
+                    <th>状态 / 期限</th>
+                    <th>昵称</th>
+                    <th>设备 / 激活码</th>
+                    <th>时间</th>
+                    <th>IP / 最近在线</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="ordersBody"></tbody>
+              </table>
+            </div>
+            <p class="muted" id="ordersSummary"></p>
+            <p class="muted prose">
+              待审核列表排在最前，临时授权按到期时间从近到远排列。通过：核验订单并恢复/转为正式授权；驳回：停用领取该订单的设备；拉黑设备：停用该机器码；封 IP：该 IP 无法领取新授权，使用该 IP 的设备会在下次心跳时被停用；释放：解除绑定并恢复因该订单停用的设备。释放已核验订单前，请先拉黑旧设备。
+            </p>
+          </div>
+          <div class="card">
+            <h2>IP 黑名单</h2>
+            <p class="muted prose">
+              封禁后，该 IP 无法在激活页领取新授权；已激活设备在下一次心跳时会被停用。解封后自动恢复（设备因订单驳回/过期停用的除外）。只封禁明确确认的单个 IP，避免误伤同网络的其他用户。
+            </p>
+            <form id="ipBlockForm" class="ip-form">
+              <div class="field">
+                <label for="ipBlockValue">IP 地址</label>
+                <input id="ipBlockValue" placeholder="例如 203.0.113.10" required />
+              </div>
+              <div class="field">
+                <label for="ipBlockNote">备注（可选）</label>
+                <input id="ipBlockNote" placeholder="例如：订单 P758… 冒领" />
+              </div>
+              <button class="danger filled slim" type="submit">封禁 IP</button>
+            </form>
+            <div class="table-wrap ip-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>IP</th>
+                    <th>备注</th>
+                    <th>封禁时间</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="ipBlocksBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-invites" class="tab-panel" hidden>
+          <div class="card">
+            <h2>生成卡密 / 邀请口令</h2>
+            <p class="muted prose">
+              卡密用于小红书等服务市场的自动发货：一码一机，平台每成交一单自动发一个，买家在激活页粘贴即可。
+              邀请口令适合人工发放，可设置多次使用。
+            </p>
+            <form id="inviteForm" class="invite-form">
+              <div class="field inline">
+                <label for="inviteCount">数量</label>
+                <input id="inviteCount" type="number" min="1" max="500" value="1" required />
+              </div>
+              <div class="field inline">
+                <label for="inviteUses">每码可用次数</label>
+                <input id="inviteUses" type="number" min="1" max="1000" value="1" required />
+              </div>
+              <div class="field inline grow">
+                <label for="inviteNote">批次备注（可选）</label>
+                <input id="inviteNote" placeholder="例如：小红书-2026-11 / 客户昵称" />
+              </div>
+              <button class="primary slim" type="submit">生成</button>
+            </form>
+            <p class="muted">卡密请保持「每码可用次数 = 1」；生成后在下方导出，上传到自动发货平台的卡券池。</p>
+            <div id="inviteResult" class="created" hidden></div>
+          </div>
+          <div class="card">
+            <div class="toolbar">
+              <div class="grow">
+                <h2>卡密 / 邀请口令</h2>
+                <p class="muted" id="inviteSummary"></p>
+              </div>
+              <div class="actions">
+                <div class="field inline invite-filter">
+                  <label for="inviteFilter">备注包含</label>
+                  <div class="search-input">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="11" cy="11" r="7"></circle>
+                      <path d="m20 20-3.5-3.5"></path>
+                    </svg>
+                    <input id="inviteFilter" placeholder="留空表示全部" />
+                  </div>
+                </div>
+                <button id="exportInvites" class="ghost" type="button">导出未使用卡密</button>
+                <button id="revokeUnusedInvites" class="danger filled slim" type="button">停用全部未使用</button>
+              </div>
+            </div>
+            <div class="table-wrap invites-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>卡密 / 口令</th>
+                    <th>状态</th>
+                    <th>使用次数</th>
+                    <th>备注</th>
+                    <th>创建时间</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="invitesBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-release" class="tab-panel" hidden>
+          <div class="card">
+            <h2>App 在线更新</h2>
+            <p class="muted prose">
+              App 每次心跳会读取这里的版本信息。把版本号设置得比当前版本高，已激活用户会收到更新提示。更换服务器或下载地址时，只需在这里修改下载链接，无需重新打包旧版 App。
+            </p>
+            <form id="releaseForm" class="form-narrow">
+              <div class="release-row">
+                <div class="field">
+                  <label for="releaseName">版本名称</label>
+                  <input id="releaseName" placeholder="1.0.1" required />
+                </div>
+                <div class="field">
+                  <label for="releaseCode">versionCode</label>
+                  <input id="releaseCode" type="number" min="1" required />
+                </div>
+              </div>
+              <div class="field">
+                <label for="releaseUrl">APK 下载地址</label>
+                <input id="releaseUrl" placeholder="https://download.01cosmos.top/app-release.apk" />
+              </div>
+              <div class="field">
+                <label for="releaseNotes">更新说明</label>
+                <textarea id="releaseNotes" rows="8"></textarea>
+              </div>
+              <label class="agree">
+                <input id="releaseForce" type="checkbox" />
+                <span>强制更新（旧版本将无法继续使用）</span>
+              </label>
+              <div class="form-actions">
+                <button class="primary slim" type="submit">保存发布信息</button>
+                <p class="muted" id="releaseSaved"></p>
+              </div>
+            </form>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>发布历史</h2>
+                <p class="muted">发布新版本时，旧版本会自动归档并保留下载地址</p>
+              </div>
+              <span class="muted" id="releaseHistoryCount"></span>
+            </div>
+            <div id="releaseHistoryFull" class="version-history full"></div>
+          </div>
+        </section>
+      </div>
+
+      <div id="toast" class="toast" hidden></div>
+    </div>
+    <script src="/vendor/echarts.min.js"></script>
+    <script src="/admin.js"></script>
+  </body>
+</html>
