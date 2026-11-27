@@ -1,13 +1,14 @@
 {
   "name": "chat-demo",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "基于 DeepSeek API 的静态聊天示例。",
   "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "rspack serve -c rspack.config.ts",
-    "build": "rm -rf dist && cross-env NODE_ENV=production rspack build -c rspack.config.ts",
+    "sync-version": "node scripts/sync-version.mjs",
+    "build": "pnpm sync-version && cross-env NODE_ENV=production rspack build -c rspack.config.ts",
     "apk": "pnpm build && cap sync android && cd android && cross-env GRADLE_USER_HOME=D:\\code_environment\\Gradle gradlew assembleDebug",
     "apk:release": "pnpm build && cap sync android && cd android && cross-env GRADLE_USER_HOME=D:\\code_environment\\Gradle gradlew assembleRelease",
     "type": "tsc -p tsconfig.json",

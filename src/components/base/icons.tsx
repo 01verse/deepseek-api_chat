@@ -551,3 +551,29 @@ export const IconToastError16 = () => (
     />
   </svg>
 )
+
+/** 资费：硬币叠层，与官方 App 的「本轮消耗额度」入口一致 */
+export const IconCoinsOutline16 = () => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <ellipse
+      cx={8}
+      cy={4.4}
+      rx={5.4}
+      ry={2.4}
+      stroke="currentColor"
+      strokeWidth={1.2}
+    />
+    <path
+      d="M2.6 4.4v3.1c0 1.325 2.417 2.4 5.4 2.4s5.4-1.075 5.4-2.4V4.4"
+      stroke="currentColor"
+      strokeWidth={1.2}
+      strokeLinecap="round"
+    />
+    <path
+      d="M2.6 7.5v3.1c0 1.325 2.417 2.4 5.4 2.4s5.4-1.075 5.4-2.4V7.5"
+      stroke="currentColor"
+      strokeWidth={1.2}
+      strokeLinecap="round"
+    />
+  </svg>
+)
