@@ -39,6 +39,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # 放在最前：最便宜，且能拦住「改了 package.json 版本却忘了同步 build.gradle」
+      - name: Check version consistency
+        run: pnpm check-version
+
       - name: Check types
         run: pnpm type
 

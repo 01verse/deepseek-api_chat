@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "rspack serve -c rspack.config.ts",
     "sync-version": "node scripts/sync-version.mjs",
+    "check-version": "node scripts/sync-version.mjs --check",
     "build": "pnpm sync-version && cross-env NODE_ENV=production rspack build -c rspack.config.ts",
     "apk": "pnpm build && cap sync android && cd android && cross-env GRADLE_USER_HOME=D:\\code_environment\\Gradle gradlew assembleDebug",
     "apk:release": "pnpm build && cap sync android && cd android && cross-env GRADLE_USER_HOME=D:\\code_environment\\Gradle gradlew assembleRelease",
