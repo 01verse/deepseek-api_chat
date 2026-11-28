@@ -1,13 +1,14 @@
 import { create } from 'zustand'
 import {
   LicenseRequestError,
+  fetchLatestRelease,
   formatActivationCode,
   normalizeActivationCode,
   sendHeartbeat,
   verifyActivation,
   type ReleaseInfo,
 } from './api.js'
-import { appVersion } from './config.js'
+import { appVersion, compareVersions } from './config.js'
 import { getDeviceId } from './device.js'
 
 export type LicenseStatus = 'loading' | 'inactive' | 'activating' | 'active' | 'revoked' | 'device-error'
@@ -91,6 +92,7 @@ type LicenseState = {
   activate: (input: string) => Promise<void>
   heartbeat: () => Promise<boolean>
   retry: () => Promise<void>
+  checkUpdate: () => Promise<'update' | 'latest' | 'failed'>
   dismissUpdate: () => void
 }
 
@@ -224,5 +226,30 @@ export const useLicense = create<LicenseState>((set, get) => ({
     }
     writeDismissed(release.versionName)
     set({ dismissedVersion: release.versionName })
+  },
+
+  /**
+   * 手动检查更新：即便该版本被「稍后再说」忽略过，也要清掉忽略记录，
+   * 让更新弹窗重新出现，否则用户点了稍后就再也看不到提示。
+   */
+  checkUpdate: async () => {
+    try {
+      const release = await fetchLatestRelease()
+      if (!release || !release.versionName || !release.downloadUrl) {
+        set({ release: release ?? null })
+        return 'latest'
+      }
+      const current = appVersion()
+      const newer = compareVersions(release.versionName, current) > 0
+      if (newer) {
+        writeDismissed('')
+        set({ release, dismissedVersion: '' })
+        return 'update'
+      }
+      set({ release })
+      return 'latest'
+    } catch {
+      return 'failed'
+    }
   },
 }))

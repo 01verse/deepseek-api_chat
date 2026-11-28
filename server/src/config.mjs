@@ -57,6 +57,16 @@ export const config = {
   sessionTtlMs: 12 * 60 * 60 * 1000,
   trustProxy: number(process.env.TRUST_PROXY, 1),
   provisionalHours: Math.min(720, Math.max(0, number(process.env.PROVISIONAL_HOURS, 168))),
+  // 下载口令：为空则关闭口令校验（不推荐）；固定口令可写死在自动发货模板里
+  downloadPassword: process.env.DOWNLOAD_PASSWORD ?? '',
+  // 覆盖持久化的下载签名密钥（一般留空，自动生成并存进 license.json）
+  downloadToken: process.env.DOWNLOAD_TOKEN ?? '',
+  // 下载签名有效期（秒）与单 IP 限额
+  downloadTtlSeconds: Math.min(3600, Math.max(60, number(process.env.DOWNLOAD_TTL_SECONDS, 600))),
+  downloadMaxPerWindow: Math.max(1, number(process.env.DOWNLOAD_MAX, 10)),
+  downloadWindowMs: Math.max(60 * 1000, number(process.env.DOWNLOAD_WINDOW_MINUTES, 60) * 60 * 1000),
+  // 又拍云 Token 防盗链密钥，用于给下载直链追加短时 _upt 签名
+  upyunTokenSecret: process.env.UPYUN_TOKEN_SECRET ?? '',
 }
 
 if (!config.adminPassword) {

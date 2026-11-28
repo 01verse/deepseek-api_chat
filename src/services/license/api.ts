@@ -68,6 +68,35 @@ export const verifyActivation = (deviceId: string, code: string, versionName: st
 export const sendHeartbeat = (deviceId: string, code: string, versionName: string) =>
   request<HeartbeatResponse>('/api/heartbeat', { deviceId, code, versionName })
 
+/** 手动检查更新：读取公开的最新版本信息，不涉及授权心跳 */
+export const fetchLatestRelease = async (): Promise<ReleaseInfo | null> => {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 12_000)
+  try {
+    let response: Response
+    try {
+      response = await fetch(`${ACTIVATION_ORIGIN}/api/release`, {
+        cache: 'no-store',
+        signal: controller.signal,
+      })
+    } catch {
+      throw new LicenseRequestError('network', 'Network request failed')
+    }
+    let data: { ok?: boolean; release?: ReleaseInfo } = {}
+    try {
+      data = await response.json()
+    } catch {
+      data = {}
+    }
+    if (!response.ok || data.ok === false) {
+      throw new LicenseRequestError('server', 'Release request failed')
+    }
+    return data.release ?? null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 const CODE_PATTERN = /^ZU[A-HJ-NP-Z2-9]{12}$/
 
 export const normalizeActivationCode = (input: string): string | null => {

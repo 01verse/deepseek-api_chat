@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>零一宇宙 · 应用下载</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header class="brand">
+        <div class="brand-logo">零</div>
+        <div>
+          <h1>零一宇宙</h1>
+          <p>应用下载</p>
+        </div>
+      </header>
+
+      <section class="card">
+        <h2>下载安装包</h2>
+        <p class="muted">
+          请输入下载口令。口令在你购买后由卖家提供，所有买家相同；下载链接短时有效，不可转发。
+        </p>
+
+        <div class="field">
+          <label for="password">下载口令</label>
+          <input id="password" type="password" autocomplete="off" placeholder="请粘贴卖家提供的下载口令" />
+        </div>
+
+        <button id="submit" class="primary" type="button">获取下载链接</button>
+
+        <p class="error" id="message" hidden></p>
+
+        <div id="result" hidden>
+          <p class="muted" id="resultMeta"></p>
+          <a id="downloadLink" class="button-link" href="#" rel="noreferrer" download>立即下载 APK</a>
+          <p class="muted" id="resultHint">
+            下载后打开 App，按提示填写激活码完成激活。若提示链接已过期，请回到本页重新获取。
+          </p>
+        </div>
+      </section>
+
+      <footer class="brand">
+        <p class="muted">下载遇到问题，可通过微信公众号「梅花青石」联系作者。</p>
+      </footer>
+    </main>
+    <script src="/download.js"></script>
+  </body>
+</html>

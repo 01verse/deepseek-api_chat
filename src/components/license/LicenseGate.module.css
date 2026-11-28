@@ -240,7 +240,9 @@
 
 .overlay {
   position: fixed;
-  z-index: 1000;
+  /* 需压过设置弹窗(1000)与 Toast(2000)：用户从设置页「检查更新」时，
+     更新弹窗必须叠在设置弹窗之上，否则按钮被遮挡点不动 */
+  z-index: 3000;
   inset: 0;
   display: flex;
   align-items: center;

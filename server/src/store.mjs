@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { randomBytes } from 'node:crypto'
 import { config } from './config.mjs'
 
 const file = path.join(config.dataDir, 'license.json')
@@ -13,8 +14,12 @@ const emptyRelease = () => ({
   publishedAt: null,
 })
 
+// 下载口令：固定口令（写死在自动发货模板里），所有人相同；只挡非买家，真正防线是激活码
+export const createDownloadToken = () => randomBytes(24).toString('base64url')
+
 export const store = {
   format: 1,
+  downloadToken: '',
   devices: {},
   codes: {},
   invites: {},
@@ -43,6 +48,17 @@ export function loadStore() {
     if (parsed.release && typeof parsed.release === 'object') {
       store.release = { ...emptyRelease(), ...parsed.release }
     }
+    if (typeof parsed.downloadToken === 'string') {
+      store.downloadToken = parsed.downloadToken
+    }
+  }
+  let dirty = false
+  if (!store.downloadToken) {
+    store.downloadToken = config.downloadToken || createDownloadToken()
+    dirty = true
+  }
+  if (dirty) {
+    saveStore()
   }
   return store
 }
@@ -54,7 +70,9 @@ export function saveStore() {
 }
 
 export function publicRelease() {
-  const { versionName, versionCode, downloadUrl, notes, forceUpdate, publishedAt } = store.release
+  const { versionName, versionCode, notes, forceUpdate, publishedAt } = store.release
+  // 对外只暴露「下载页」地址（需口令 + 限额 + 短时签名），真实又拍云直链不对客户端公开
+  const downloadUrl = store.release.versionName ? `${config.publicOrigin}/download` : ''
   return { versionName, versionCode, downloadUrl, notes, forceUpdate, publishedAt }
 }
 

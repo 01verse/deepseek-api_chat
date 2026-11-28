@@ -32,6 +32,8 @@ import {
   type ThemePreference,
 } from '../../services/settings.js'
 import { useTranslate, type TranslationKey, type TranslationMessage } from '../../i18n/index.js'
+import { appVersion, compareVersions } from '../../services/license/config.js'
+import { useLicense } from '../../services/license/store.js'
 import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
 import { Select } from '../base/Select.js'
@@ -221,11 +223,10 @@ const useHistoryDelete = () => {
   }
 }
 
-/** 关于：应用名、版本、作者，以及开源与隐私说明 */
+/** 关于：应用名、版本、检查更新，以及作者、开源与隐私说明 */
 const AboutSection = () => {
   const t = useTranslate()
-  const version =
-    document.querySelector('meta[name="application-version"]')?.getAttribute('content') ?? '—'
+  const version = appVersion() || '—'
   return (
     <>
       <SettingCell
@@ -238,6 +239,7 @@ const AboutSection = () => {
         status={null}
         action={<span className={styles.description}>v{version}</span>}
       />
+      <UpdateCheckCell />
       <SettingCell
         label={t('aboutAuthor')}
         status={null}
@@ -270,6 +272,63 @@ const AboutSection = () => {
         action={null}
       />
     </>
+  )
+}
+
+/**
+ * 检查更新：主动拉取最新版本信息。
+ * 「稍后再说」只记住当前版本，之后可在这里重新检查并再次进入更新流程。
+ */
+const UpdateCheckCell = () => {
+  const t = useTranslate()
+  const status = useLicense((state) => state.status)
+  const checkUpdate = useLicense((state) => state.checkUpdate)
+  const release = useLicense((state) => state.release)
+  const [phase, setPhase] = useState<'idle' | 'checking' | 'latest' | 'failed'>('idle')
+  const current = appVersion()
+  const hasUpdate =
+    status === 'active' && release ? compareVersions(release.versionName, current) > 0 : false
+
+  const onCheck = async () => {
+    if (phase === 'checking' || status !== 'active') {
+      return
+    }
+    setPhase('checking')
+    const result = await checkUpdate()
+    // 有更新时更新弹窗会自动出现，这里只需回到待检查态
+    setPhase(result === 'failed' ? 'failed' : result === 'latest' ? 'latest' : 'idle')
+  }
+
+  const description =
+    status !== 'active'
+      ? t('aboutCheckUpdateRequiresActivation')
+      : hasUpdate
+        ? t('aboutCheckUpdateFound', { latest: release?.versionName ?? '' })
+        : phase === 'checking'
+          ? t('aboutCheckUpdateChecking')
+          : phase === 'failed'
+            ? t('aboutCheckUpdateFailed')
+            : phase === 'latest'
+              ? t('aboutCheckUpdateLatest')
+              : t('aboutCheckUpdateIdle')
+
+  return (
+    <SettingCell
+      label={t('aboutCheckUpdate')}
+      description={description}
+      status={null}
+      action={
+        <Button
+          variant="outlined"
+          size="m"
+          className={styles.cellButton}
+          disabled={phase === 'checking' || status !== 'active'}
+          onClick={() => void onCheck()}
+        >
+          {t(phase === 'checking' ? 'aboutCheckUpdateChecking' : 'aboutCheckUpdate')}
+        </Button>
+      }
+    />
   )
 }
 

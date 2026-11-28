@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { isIP } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
@@ -38,6 +38,29 @@ const publicDir = path.join(config.root, 'public')
 const challenges = new Map()
 const sessions = new Map()
 const buckets = new Map()
+
+// 又拍云 Token 防盗链签名（与 Blog 端一致：md5(secret & expire & uri) 的第 12-19 位 + expire）
+// 从发布时填写的又拍云地址中取出路径，追加 10 分钟有效的 _upt，避免直链被长期盗链
+// 同时带上 _upd 指定下载文件名，让又拍云返回规范的 Content-Disposition
+function signReleaseUrl(rawUrl) {
+  const secret = String(config.upyunTokenSecret ?? '').trim()
+  if (!secret) {
+    return rawUrl
+  }
+  try {
+    const parsed = new URL(rawUrl)
+    parsed.searchParams.delete('_upt')
+    const uri = parsed.pathname
+    const expire = Math.floor(Date.now() / 1000) + config.downloadTtlSeconds
+    const digest = createHash('md5').update(`${secret}&${expire}&${uri}`, 'utf8').digest('hex')
+    parsed.searchParams.set('_upt', `${digest.slice(12, 20)}${expire}`)
+    const version = store.release.versionName || 'latest'
+    parsed.searchParams.set('_upd', `DeepSeekapi-${version}.apk`)
+    return parsed.toString()
+  } catch {
+    return rawUrl
+  }
+}
 const ONLINE_WINDOW_MS = 25 * 60 * 60 * 1000
 
 const dayFormatter = new Intl.DateTimeFormat('en-CA', {
@@ -739,14 +762,62 @@ app.get('/admin', (req, res) => {
   res.setHeader('Cache-Control', 'no-store')
   res.sendFile(path.join(publicDir, 'admin.html'))
 })
+// 已废弃：旧的公开无鉴权直链，任何人都能下。改为下发到需要口令的下载页。
 app.get('/download/latest.apk', (req, res) => {
-  const url = String(store.release.downloadUrl ?? '').trim()
-  if (!/^https?:\/\//i.test(url)) {
-    res.status(404).type('text/plain').send('no release')
+  res.setHeader('Cache-Control', 'no-store')
+  res.redirect(302, '/download')
+})
+// 下载页：需要输入下载口令（固定口令，可写死在自动发货模板里）
+app.get('/download', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store')
+  res.sendFile(path.join(publicDir, 'download.html'))
+})
+// 校验下载口令 + 每 IP 限额，通过后返回又拍云短时签名直链
+app.post('/api/download', rateLimit('download', 10, 10 * 60 * 1000), (req, res) => {
+  if (!config.downloadPassword) {
+    res.status(503).json({ ok: false, code: 'download_disabled', message: '下载暂未开放' })
     return
   }
+  if (!safeEqual(String(req.body?.password ?? ''), config.downloadPassword)) {
+    recordSecurity(req, 'download_bad_password', '')
+    res.status(401).json({ ok: false, code: 'bad_password', message: '下载口令不正确' })
+    return
+  }
+  const url = String(store.release.downloadUrl ?? '').trim()
+  if (!/^https?:\/\//i.test(url)) {
+    res.status(404).json({ ok: false, code: 'no_release', message: '暂无可用版本' })
+    return
+  }
+  const ip = clientIp(req) || 'unknown'
+  const key = `dl:${ip}`
+  const now = Date.now()
+  let bucket = buckets.get(key)
+  if (!bucket || bucket.resetAt <= now) {
+    bucket = { count: 0, resetAt: now + config.downloadWindowMs }
+    buckets.set(key, bucket)
+  }
+  if (bucket.count >= config.downloadMaxPerWindow) {
+    recordSecurity(req, 'download_limited', '')
+    const retryAt = Math.ceil(bucket.resetAt / 1000)
+    res.setHeader('Retry-After', String(Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))))
+    res.status(429).json({
+      ok: false,
+      code: 'rate_limited',
+      message: `下载过于频繁，请于 ${new Date(bucket.resetAt).toLocaleString('zh-CN', { hour12: false })} 后再试`,
+      retryAt,
+    })
+    return
+  }
+  bucket.count += 1
+  const signed = signReleaseUrl(url)
   res.setHeader('Cache-Control', 'no-store')
-  res.redirect(302, url)
+  res.json({
+    ok: true,
+    url: signed,
+    versionName: store.release.versionName,
+    notes: store.release.notes,
+    publishedAt: store.release.publishedAt,
+  })
 })
 app.use(
   express.static(publicDir, {
@@ -761,6 +832,8 @@ app.use(
 )
 
 app.get('/api/config', (req, res) => {
+  // 配置含版本信息，禁止缓存，避免发布新版本后客户端读到旧 release
+  res.setHeader('Cache-Control', 'no-store')
   res.json({
     ok: true,
     siteName: config.siteName,
@@ -906,6 +979,8 @@ app.post('/api/heartbeat', rateLimit('heartbeat', 20, 60 * 1000), (req, res) => 
 })
 
 app.get('/api/release', (req, res) => {
+  // 版本信息必须实时：禁止缓存，否则发布新版本/回滚后客户端会读到旧的 ETag 缓存
+  res.setHeader('Cache-Control', 'no-store')
   res.json({ ok: true, release: publicRelease() })
 })
 
