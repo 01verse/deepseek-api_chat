@@ -144,5 +144,21 @@ export const formatAmount = (value: number): string => {
 /** token 数量带千分位；用于明细里的「用量」 */
 export const formatTokens = (value: number): string => Math.round(value).toLocaleString('en-US')
 
+/**
+ * 紧凑 token 数量：用于空间有限的位置（会话头部徽标）。
+ * 小于 1k 显示原值，1k 以上保留一位小数，100 万以上保留两位小数并带 M。
+ */
+export const formatCompactTokens = (value: number): string => {
+  const n = Math.round(value)
+  if (n < 1_000) {
+    return String(n)
+  }
+  if (n < 1_000_000) {
+    const k = n / 1_000
+    return `${k >= 100 ? Math.round(k) : k.toFixed(1)}k`
+  }
+  return `${(n / 1_000_000).toFixed(2)}M`
+}
+
 /** 单价展示：官方用「2 元 / 百万 tokens」，去掉多余小数 */
 export const formatPrice = (value: number): string => String(Number(value.toPrecision(12)))

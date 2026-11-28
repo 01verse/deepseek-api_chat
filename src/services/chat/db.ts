@@ -81,6 +81,12 @@ export const loadSessionSummaries = async (): Promise<SessionSummary[]> =>
 export const loadSession = async (id: string): Promise<Session | undefined> =>
   (await getDB()).get('sessions', id)
 
+/**
+ * 读取全部会话（含全部分支消息），仅供用量统计一次性聚合使用。
+ * 统计需要遍历每条助手消息的 usage，无法只靠摘要；调用方应缓存结果，避免频繁全量读取。
+ */
+export const loadAllSessions = async (): Promise<Session[]> => (await getDB()).getAll('sessions')
+
 export const saveSession = async (session: Session, files: StoredFile[] = []): Promise<void> => {
   const summary = storedSummary(session)
   const tx = (await getDB()).transaction(['sessions', 'sessionSummaries', 'files'], 'readwrite')

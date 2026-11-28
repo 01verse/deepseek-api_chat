@@ -2,6 +2,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core'
 import clsx from 'clsx'
 import { useRef, useState, type ReactNode } from 'react'
 import {
+  IconCoinsOutline16,
   IconDarkOutline16,
   IconDataOutline16,
   IconDownloadOutline16,
@@ -37,6 +38,7 @@ import { Select } from '../base/Select.js'
 import { showToast } from '../base/toastState.js'
 import { ApiKeyConfirm, ApiKeyField, useApiKeyEditor } from './ApiKeyField.js'
 import { closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
+import { UsageStatsSection } from './UsageStatsSection.js'
 import styles from './Settings.module.css'
 
 /**
@@ -56,6 +58,7 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode
     icon: <IconSettingsOutline16 />,
   },
   { value: 'data', label: 'settingDialogAsideDataOptionLabel', icon: <IconDataOutline16 /> },
+  { value: 'usage', label: 'settingDialogAsideUsageOptionLabel', icon: <IconCoinsOutline16 /> },
   { value: 'about', label: 'settingDialogAsideAboutOptionLabel', icon: <IconInfoOutline16 /> },
 ]
 
@@ -112,6 +115,8 @@ const SettingsContent = ({
             </>
           ) : section === 'about' ? (
             <AboutSection />
+          ) : section === 'usage' ? (
+            <UsageStatsSection />
           ) : (
             <>
               <ApiKeyField editor={apiKeyEditor} />
