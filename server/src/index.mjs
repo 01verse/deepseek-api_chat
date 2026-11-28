@@ -762,63 +762,44 @@ app.get('/admin', (req, res) => {
   res.setHeader('Cache-Control', 'no-store')
   res.sendFile(path.join(publicDir, 'admin.html'))
 })
-// 已废弃：旧的公开无鉴权直链，任何人都能下。改为下发到需要口令的下载页。
-app.get('/download/latest.apk', (req, res) => {
-  res.setHeader('Cache-Control', 'no-store')
-  res.redirect(302, '/download')
-})
-// 下载页：需要输入下载口令（固定口令，可写死在自动发货模板里）
-app.get('/download', (req, res) => {
-  res.setHeader('Cache-Control', 'no-store')
-  res.sendFile(path.join(publicDir, 'download.html'))
-})
-// 校验下载口令 + 每 IP 限额，通过后返回又拍云短时签名直链
-app.post('/api/download', rateLimit('download', 10, 10 * 60 * 1000), (req, res) => {
-  if (!config.downloadPassword) {
-    res.status(503).json({ ok: false, code: 'download_disabled', message: '下载暂未开放' })
-    return
-  }
-  if (!safeEqual(String(req.body?.password ?? ''), config.downloadPassword)) {
-    recordSecurity(req, 'download_bad_password', '')
-    res.status(401).json({ ok: false, code: 'bad_password', message: '下载口令不正确' })
-    return
-  }
+// App 更新下载入口：只服务于 App 内的更新流程，不提供任何网页下载页。
+// 直接 302 到又拍云短时签名直链（_upt 10 分钟有效），浏览器/下载器直接拿到 APK。
+// 单 IP 限额按「版本号」隔离计数：发布新版本会自动换用新的计数键并在发布时清空计数，
+// 因此客户 A 今天下过 1.0.6，今晚发布 1.0.7 后 A 依然能下 1.0.7。
+const releaseBuckets = new Map()
+
+function serveReleaseDownload(req, res) {
+  // 版本信息必须实时，禁止任何缓存（含 CDN/浏览器）
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
+  res.setHeader('Pragma', 'no-cache')
   const url = String(store.release.downloadUrl ?? '').trim()
   if (!/^https?:\/\//i.test(url)) {
-    res.status(404).json({ ok: false, code: 'no_release', message: '暂无可用版本' })
+    fail(res, 404, 'no_release', '暂无可用版本')
     return
   }
+  const version = store.release.versionName || 'latest'
   const ip = clientIp(req) || 'unknown'
-  const key = `dl:${ip}`
   const now = Date.now()
-  let bucket = buckets.get(key)
+  const key = `dl:${version}:${ip}`
+  let bucket = releaseBuckets.get(key)
   if (!bucket || bucket.resetAt <= now) {
     bucket = { count: 0, resetAt: now + config.downloadWindowMs }
-    buckets.set(key, bucket)
+    releaseBuckets.set(key, bucket)
   }
   if (bucket.count >= config.downloadMaxPerWindow) {
-    recordSecurity(req, 'download_limited', '')
-    const retryAt = Math.ceil(bucket.resetAt / 1000)
-    res.setHeader('Retry-After', String(Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))))
-    res.status(429).json({
-      ok: false,
-      code: 'rate_limited',
-      message: `下载过于频繁，请于 ${new Date(bucket.resetAt).toLocaleString('zh-CN', { hour12: false })} 后再试`,
-      retryAt,
-    })
+    recordSecurity(req, 'download_limited', version)
+    const minutes = Math.max(1, Math.ceil((bucket.resetAt - now) / 60000))
+    fail(res, 429, 'rate_limited', `下载过于频繁，请 ${minutes} 分钟后再试`)
     return
   }
   bucket.count += 1
-  const signed = signReleaseUrl(url)
-  res.setHeader('Cache-Control', 'no-store')
-  res.json({
-    ok: true,
-    url: signed,
-    versionName: store.release.versionName,
-    notes: store.release.notes,
-    publishedAt: store.release.publishedAt,
-  })
-})
+  // 防止下载器/浏览器复用旧的重定向缓存
+  res.redirect(302, signReleaseUrl(url))
+}
+
+app.get('/api/download', serveReleaseDownload)
+// 兼容旧链接：同样直接下发，不再跳转下载页
+app.get('/download/latest.apk', serveReleaseDownload)
 app.use(
   express.static(publicDir, {
     index: false,
@@ -2113,6 +2094,9 @@ app.put('/admin/api/release', requireAdmin, (req, res) => {
     forceUpdate,
     publishedAt: now,
   }
+  // 发布即清除下载限额：清空所有按版本隔离的计数桶，
+  // 确保当天已经下载过旧版本的用户，在发布新版本后依然能下载新版本。
+  releaseBuckets.clear()
   audit(
     req,
     'release.publish',
@@ -2159,6 +2143,11 @@ setInterval(
     for (const [key, value] of buckets) {
       if (value.resetAt <= now) {
         buckets.delete(key)
+      }
+    }
+    for (const [key, value] of releaseBuckets) {
+      if (value.resetAt <= now) {
+        releaseBuckets.delete(key)
       }
     }
     if (expireStaleProvisionals()) {

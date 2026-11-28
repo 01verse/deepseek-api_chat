@@ -1,6 +1,5 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { randomBytes } from 'node:crypto'
 import { config } from './config.mjs'
 
 const file = path.join(config.dataDir, 'license.json')
@@ -14,12 +13,8 @@ const emptyRelease = () => ({
   publishedAt: null,
 })
 
-// 下载口令：固定口令（写死在自动发货模板里），所有人相同；只挡非买家，真正防线是激活码
-export const createDownloadToken = () => randomBytes(24).toString('base64url')
-
 export const store = {
   format: 1,
-  downloadToken: '',
   devices: {},
   codes: {},
   invites: {},
@@ -48,17 +43,6 @@ export function loadStore() {
     if (parsed.release && typeof parsed.release === 'object') {
       store.release = { ...emptyRelease(), ...parsed.release }
     }
-    if (typeof parsed.downloadToken === 'string') {
-      store.downloadToken = parsed.downloadToken
-    }
-  }
-  let dirty = false
-  if (!store.downloadToken) {
-    store.downloadToken = config.downloadToken || createDownloadToken()
-    dirty = true
-  }
-  if (dirty) {
-    saveStore()
   }
   return store
 }
@@ -71,8 +55,9 @@ export function saveStore() {
 
 export function publicRelease() {
   const { versionName, versionCode, notes, forceUpdate, publishedAt } = store.release
-  // 对外只暴露「下载页」地址（需口令 + 限额 + 短时签名），真实又拍云直链不对客户端公开
-  const downloadUrl = store.release.versionName ? `${config.publicOrigin}/download` : ''
+  // 只暴露 App 更新用的下载端点：无页面、无口令，302 后的又拍云短时签名直链才是真实文件。
+  // 真实直链不对客户端公开，避免被长期盗用；限额按版本号隔离，发布新版本即清零。
+  const downloadUrl = store.release.versionName ? `${config.publicOrigin}/api/download` : ''
   return { versionName, versionCode, downloadUrl, notes, forceUpdate, publishedAt }
 }
 

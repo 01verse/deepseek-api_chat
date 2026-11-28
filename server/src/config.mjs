@@ -57,12 +57,9 @@ export const config = {
   sessionTtlMs: 12 * 60 * 60 * 1000,
   trustProxy: number(process.env.TRUST_PROXY, 1),
   provisionalHours: Math.min(720, Math.max(0, number(process.env.PROVISIONAL_HOURS, 168))),
-  // 下载口令：为空则关闭口令校验（不推荐）；固定口令可写死在自动发货模板里
-  downloadPassword: process.env.DOWNLOAD_PASSWORD ?? '',
-  // 覆盖持久化的下载签名密钥（一般留空，自动生成并存进 license.json）
-  downloadToken: process.env.DOWNLOAD_TOKEN ?? '',
-  // 下载签名有效期（秒）与单 IP 限额
+  // 下载签名有效期（秒）：又拍云 _upt 短时直链，过期即失效，防止直链被长期盗用
   downloadTtlSeconds: Math.min(3600, Math.max(60, number(process.env.DOWNLOAD_TTL_SECONDS, 600))),
+  // 单 IP 限额：仅用于 App 更新下载，按版本号隔离计数，发布新版本即清零
   downloadMaxPerWindow: Math.max(1, number(process.env.DOWNLOAD_MAX, 10)),
   downloadWindowMs: Math.max(60 * 1000, number(process.env.DOWNLOAD_WINDOW_MINUTES, 60) * 60 * 1000),
   // 又拍云 Token 防盗链密钥，用于给下载直链追加短时 _upt 签名
