@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import clsx from 'clsx'
 import { useTranslate } from '../../i18n/index.js'
 import { useChatStore, selectSession } from '../../services/chat/store.js'
 import * as db from '../../services/chat/db.js'
@@ -83,62 +84,87 @@ const Breakdown = ({ totals }: { totals: UsageTotals }) => {
   )
 }
 
-/** 近 N 天用量柱状图：自绘 SVG，不引入图表依赖。 */
+/** 补零的本地日期键 */
+const dayKey = (d: Date) => {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+const emptyDay = (date: string): DailyUsage => ({
+  date,
+  cacheMissInput: 0,
+  cacheHitInput: 0,
+  output: 0,
+  totalTokens: 0,
+  cost: 0,
+  requests: 0,
+})
+
+/** 近 N 天用量柱状图：自绘，每根柱子可点击查看当天明细。 */
 const TrendChart = ({ days }: { days: DailyUsage[] }) => {
   const t = useTranslate()
   // 补齐缺失的日期，保证横轴连续
   const series = useMemo(() => {
     const byDate = new Map(days.map((d) => [d.date, d]))
-    const result: { date: string; tokens: number; cost: number }[] = []
+    const result: DailyUsage[] = []
     const today = new Date()
     for (let i = TREND_DAYS - 1; i >= 0; i -= 1) {
       const d = new Date(today)
       d.setDate(today.getDate() - i)
-      const pad = (n: number) => String(n).padStart(2, '0')
-      const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-      const hit = byDate.get(key)
-      result.push({ date: key, tokens: hit?.totalTokens ?? 0, cost: hit?.cost ?? 0 })
+      const key = dayKey(d)
+      result.push(byDate.get(key) ?? emptyDay(key))
     }
     return result
   }, [days])
 
-  const max = Math.max(1, ...series.map((s) => s.tokens))
-  const width = 100
-  const height = 40
-  const gap = 2
-  const barWidth = (width - gap * (series.length - 1)) / series.length
+  const max = Math.max(1, ...series.map((s) => s.totalTokens))
+  // 默认选中最近一天；数据刷新后若选中日不在窗口内则回退
+  const [selected, setSelected] = useState(() => series.at(-1)?.date ?? '')
+  const active = series.find((s) => s.date === selected) ?? series.at(-1)
 
   return (
     <div className={styles.trend}>
       <div className={styles.trendTitle}>{t('usageStatsTrend', { days: TREND_DAYS })}</div>
-      <svg
-        className={styles.trendSvg}
-        viewBox={`0 0 ${width} ${height}`}
-        preserveAspectRatio="none"
-        role="img"
+      <div
+        className={styles.trendBars}
+        role="group"
         aria-label={t('usageStatsTrend', { days: TREND_DAYS })}
       >
-        {series.map((point, index) => {
-          const h = (point.tokens / max) * height
-          const x = index * (barWidth + gap)
-          const y = height - h
+        {series.map((point) => {
+          const pct = (point.totalTokens / max) * 100
+          const isActive = active?.date === point.date
           return (
-            <rect
+            <button
               key={point.date}
-              className={point.tokens > 0 ? styles.bar : styles.barEmpty}
-              x={x}
-              y={point.tokens > 0 ? y : height - 0.6}
-              width={barWidth}
-              height={point.tokens > 0 ? h : 0.6}
-              rx={0.6}
+              type="button"
+              className={clsx(styles.trendBar, isActive && styles.trendBarActive)}
+              aria-pressed={isActive}
+              aria-label={`${point.date}: ${formatTokens(point.totalTokens)} tokens`}
+              onClick={() => setSelected(point.date)}
             >
-              <title>
-                {point.date}: {formatTokens(point.tokens)} tokens · {formatAmount(point.cost)}
-              </title>
-            </rect>
+              <span
+                className={point.totalTokens > 0 ? styles.trendBarFill : styles.trendBarEmpty}
+                style={{ height: `${point.totalTokens > 0 ? Math.max(pct, 4) : 2}%` }}
+              />
+            </button>
           )
         })}
-      </svg>
+      </div>
+      {active ? (
+        <div className={styles.trendDetail}>
+          <div className={styles.trendDetailHead}>
+            <span className={styles.trendDetailDate}>{active.date.slice(5)}</span>
+            <span className={styles.trendDetailCost}>
+              {formatAmount(active.cost)}
+              <span className={styles.unit}>{t('usageYuan')}</span>
+            </span>
+          </div>
+          <div className={styles.trendDetailMeta}>
+            {formatTokens(active.totalTokens)} tokens · {active.requests}
+          </div>
+          <Breakdown totals={active} />
+        </div>
+      ) : null}
     </div>
   )
 }
