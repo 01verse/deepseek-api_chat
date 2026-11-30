@@ -183,12 +183,57 @@ pm2 startup
 
 ## 六、发布新版本 APK
 
-1. 修改 `package.json` 与 `android/app/build.gradle` 的版本号（versionName/versionCode）。
-2. 项目根目录执行 `pnpm apk:release`，产物在 `android/app/build/outputs/apk/release/`。
-3. 上传 APK 到 `download.01cosmos.top`（或任意 HTTPS 地址）。
-4. 在后台「版本发布」填写新版本号与下载地址并保存。
+> 🚨 **每次有内容更新，都必须先升版本号，否则更新推不出去。**
+>
+> App 的「检查更新」只比较版本号字符串（`src/services/license/config.ts` 的 `compareVersions`），
+> 判断依据是 `线上发布版本 > 当前安装版本`。如果只改代码、不升版本号就重新打包上传，
+> 会出现两个后果：
+>
+> 1. **已装同版本的用户收不到更新提示** —— 两边版本号相等，比较结果为 0，界面显示「已是最新」，
+>    实际上用户拿到的还是旧代码；
+> 2. **安卓无法覆盖安装** —— `versionCode` 没变，系统拒绝安装同名同版本的包。
+>
+> 换句话说：**改了代码但没升版本号 = 这次更新对用户完全不可见。**
+> 哪怕只改一行文案、只调一个参数，也要走完整的升版本流程。
+
+发版步骤：
+
+1. 修改 `package.json` 的 `version`（例如 `1.0.6` → `1.0.7`）。
+   `android/app/build.gradle` 的 `versionName` / `versionCode` **不用手改**，
+   `pnpm build` 会自动同步（`scripts/sync-version.mjs`）：
+   - `versionName` = `package.json` 的 version
+   - `versionCode` = major×10000 + minor×100 + patch（只增不减）
+
+   也可以手动执行 `pnpm sync-version` 单独同步，或用 `pnpm check-version` 校验两边是否一致。
+
+2. 项目根目录执行 `pnpm apk:release`，产物在 `android/app/build/outputs/apk/release/app-release.apk`。
+
+3. 上传 APK 到又拍云，路径按版本命名，例如
+   `download.01cosmos.top/01zy/DeepSeekapi-1.0.7.apk`。
+   **文件名必须带版本号**，否则无法区分新旧，也无法安全清理旧版本。
+
+4. 在后台「版本发布」填写新版本号与下载地址并保存。保存后线上 `/api/release` 立刻返回新版本。
+
+5. 验证（三处版本应当一致）：
+
+   ```bash
+   curl https://activate.01cosmos.top/api/release        # 应返回新版本号
+   curl -sI https://activate.01cosmos.top/api/download    # 302 目标应为新 APK
+   ```
+
+   最后在 App 里点「设置 → 关于 → 检查更新」，确认能弹出更新提示。
 
 旧版本 App 的下一次心跳会收到更新提示。若要强制淘汰旧版，勾选「强制更新」。
+
+### 版本号速查
+
+| 改动类型 | 是否升版本号 |
+| --- | --- |
+| 任何代码、样式、文案改动 | ✅ 必须 |
+| 服务端配置调整（不影响 App 包） | ❌ 不需要 |
+| 仅后台数据、发布备注 | ❌ 不需要 |
+
+> 判断标准很简单：**只要需要重新打包 APK，就必须升版本号。**
 
 发货文案里可以固定写 `https://activate.01cosmos.top/download/latest.apk`（或 `/api/download`），它会自动 302 到当前发布版本的短时签名直链；以后发新版只需在后台改发布信息，不必修改旧文案。
 
@@ -207,6 +252,10 @@ pm2 startup
 ## 七、备份与迁移
 
 - **持久数据只有 `data/license.json`**：包含所有激活码、设备状态、订单、卡密、邀请口令与发布信息。请在宝塔「计划任务」中每天备份该文件；丢失后所有用户都需要重新激活。
+- **仓库里的 `data/license.json` 是本地副本，不是线上数据源。** 线上发布信息以服务器上的那份为准，
+  两边的 `release` 字段经常会不一致（仓库里的可能停在一个很旧的版本）。
+  ⚠️ **绝不能用仓库里的副本覆盖服务器上的文件**，否则发布信息会被回退到旧版本，
+  所有用户都会收到错误的更新提示。
 - `.env` 含管理员密码，也不要丢失。
 - 卡密导出文件（如果生成过）包含未使用明文卡密，等同于现金；上传后及时删除，不要提交到 Git 或长期留在下载目录。
 - 更换服务器/IP：复制整个 app 目录与 `data/`，启动服务，然后只改 DNS 的 A 记录。App 无需重装。

@@ -45,13 +45,34 @@ API Key 和设置保存在浏览器 localStorage，会话及附件原件保存�
 
 ## 开发
 
-| 命令          | 用途                |
-| ------------- | ------------------- |
-| `pnpm dev`    | 启动开发服务器      |
-| `pnpm build`  | 构建到 `dist/`      |
-| `pnpm type`   | TypeScript 类型检查 |
-| `pnpm lint`   | oxlint 检查         |
-| `pnpm format` | oxfmt 格式化        |
+| 命令                  | 用途                     |
+| --------------------- | ------------------------ |
+| `pnpm dev`            | 启动开发服务器           |
+| `pnpm build`          | 构建到 `dist/`           |
+| `pnpm type`           | TypeScript 类型检查      |
+| `pnpm lint`           | oxlint 检查              |
+| `pnpm format`         | oxfmt 格式化             |
+| `pnpm sync-version`   | 同步版本号到 Android     |
+| `pnpm check-version`  | 校验版本号是否一致       |
+| `pnpm apk:release`    | 打包 release APK         |
+
+### 发版规则（必读）
+
+> 🚨 **只要改了代码需要重新打包，就必须先升版本号。**
+
+App 内的「检查更新」只比较版本号：线上发布版本 **大于** 当前安装版本才会提示更新。
+如果改了代码却没升版本号就重新打包上传，会出现：
+
+- 已装同版本的用户点「检查更新」永远显示「已是最新」，实际拿到的是旧代码；
+- Android 因 `versionCode` 相同而拒绝覆盖安装。
+
+所以**只改文案、只调参数也算内容更新，同样要升版本号**。
+
+升版本只需改 `package.json` 的 `version`，`pnpm build` 会自动同步到
+`android/app/build.gradle`（`versionName` = version，`versionCode` = major×10000 + minor×100 + patch）。
+完整发版流程见 [server/README.md 第六节](server/README.md#六发布新版本-apk)。
+
+[README.md](README.md) 是上游英文文档，发版流程只在本文件与服务端手册中维护。
 
 [rspack.config.ts](rspack.config.ts) 默认连接 `https://api.deepseek.com`。`createConfig({ apiOrigin, devServer })` 支持自定义 API 地址和开发服务器代理。
 
