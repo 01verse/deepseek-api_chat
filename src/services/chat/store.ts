@@ -51,6 +51,12 @@ const SAFETY_CHECK = { level: 'high' } as const
 const FILE_RETRY_LIMIT = 2
 /** 退避基数，第 n 次重试等待 2^n 倍；连续失败达到上限就放弃，把原始报错展示出来 */
 const FILE_RETRY_BASE_DELAY = 1000
+/**
+ * 流式增量的最短提交间隔（毫秒）。每个提交都会触发消息列表重算可见消息、版本与正文，
+ * 长对话里按刷新率逐帧提交会占满主线程，输入框的按键只能排队，表现为打字卡顿。
+ * 100ms 对应约 10 帧/秒，肉眼看仍然连贯。
+ */
+const STREAM_FLUSH_INTERVAL = 100
 
 /** 阅读链接始终开启，智能搜索开关控制是否另行声明搜索工具（含边想边搜）。 */
 const serverTools = (search: boolean): CreateMessageRequest['tools'] => {
@@ -991,11 +997,44 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
   }
   set((state) => ({ streaming: { ...state.streaming, [sessionId]: controller } }))
   let reply = initial
+  /** 已排队的动画帧与定时器；非 0 表示有一次提交在等待 */
   let frame = 0
+  let timer = 0
+  /** 上次把增量提交给 React 的时刻 */
+  let flushedAt = 0
+  const cancelScheduled = () => {
+    if (frame) {
+      cancelAnimationFrame(frame)
+      frame = 0
+    }
+    if (timer) {
+      clearTimeout(timer)
+      timer = 0
+    }
+  }
   const flush = () => {
-    cancelAnimationFrame(frame)
-    frame = 0
+    cancelScheduled()
+    flushedAt = performance.now()
     updateReply(sessionId, reply)
+  }
+  /**
+   * 合并流式增量后提交：距上次提交不足一个间隔就先等定时器再按帧提交，否则立刻按帧提交。
+   * 每次提交都会让列表重算可见消息、版本与正文，长对话里逐帧提交会把主线程占满，
+   * 输入框的按键只能排在后面，表现为打字卡顿。
+   */
+  const scheduleFlush = () => {
+    if (frame || timer) {
+      return
+    }
+    const wait = STREAM_FLUSH_INTERVAL - (performance.now() - flushedAt)
+    if (wait <= 0) {
+      frame = requestAnimationFrame(flush)
+      return
+    }
+    timer = window.setTimeout(() => {
+      timer = 0
+      frame = requestAnimationFrame(flush)
+    }, wait)
   }
   streamFlushes.set(sessionId, flush)
 
@@ -1053,7 +1092,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           if (document.visibilityState === 'hidden') {
             flush()
           } else {
-            frame ||= requestAnimationFrame(flush)
+            scheduleFlush()
           }
         }
         reply = settleReply(reply, 'done', Date.now())
@@ -1107,13 +1146,44 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
   } finally {
     titleRequests.delete(controller)
     streamFlushes.delete(sessionId)
-    cancelAnimationFrame(frame)
+    cancelScheduled()
     updateReply(sessionId, reply)
     set((state) => ({
       streaming: Object.fromEntries(
         Object.entries(state.streaming).filter(([id]) => id !== sessionId)
       ),
     }))
-    persist(sessionId)
+    // 收尾落盘让出主线程：此时用户往往正在输入下一条。
+    // 会话已进 unsavedSessions，pagehide / 可见性变化仍会立即保存。
+    persistWhenIdle(sessionId)
+  }
+}
+
+/**
+ * 回答结束时落盘的会话：整包写 IndexedDB 在长会话里要序列化数 MB，
+ * 而此刻正好是用户开始输入下一条的时候，抢主线程会让键盘输入发涩。
+ */
+const idlePersists = new Set<string>()
+
+const persistWhenIdle = (sessionId: string) => {
+  unsavedSessions.add(sessionId)
+  idlePersists.add(sessionId)
+  // 浏览器在空闲时执行；不支持 requestIdleCallback 时用零延时定时器兜底。
+  if (typeof requestIdleCallback === 'function') {
+    requestIdleCallback(
+      () => {
+        if (idlePersists.delete(sessionId) && !get().importingHistory) {
+          persist(sessionId)
+        }
+      },
+      // 超时保证即使页面一直不空闲也会写盘
+      { timeout: 2000 }
+    )
+  } else {
+    setTimeout(() => {
+      if (idlePersists.delete(sessionId) && !get().importingHistory) {
+        persist(sessionId)
+      }
+    }, 0)
   }
 }

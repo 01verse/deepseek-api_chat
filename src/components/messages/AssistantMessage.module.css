@@ -1,5 +1,16 @@
 .message {
   position: relative;
+  /*
+   * 长会话里消息全部进 DOM，离屏消息仍参与布局与绘制，流式刷新和键盘弹出时的
+   * 整页 relayout 会随消息数线性变慢。离屏时跳过内容渲染，只保留占位高度。
+   * contain-intrinsic-size 的 auto 会记住上次渲染的真实高度，滚动位置保持稳定。
+   */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 200px;
+  /* content-visibility 隐含 contain: paint，会把回复行的悬浮胶囊（left: -10px）裁掉，
+     用等量 padding 与负 margin 把绘制盒横向放宽，布局宽度不变。 */
+  padding: 0 10px;
+  margin: 0 -10px;
 
   &:hover .actions,
   &:focus-within .actions {

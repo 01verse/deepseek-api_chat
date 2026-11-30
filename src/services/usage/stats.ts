@@ -105,9 +105,23 @@ export const summarizeSession = (session: Session): SessionUsage => {
   }
 }
 
+/** 单条消息的 token 合计：输入（含缓存写入与命中）+ 输出 */
+const messageTokens = (usage: MessageUsage): number =>
+  usage.input_tokens +
+  (usage.cache_creation_input_tokens ?? 0) +
+  (usage.cache_read_input_tokens ?? 0) +
+  (usage.output_tokens ?? 0)
+
+/**
+ * 按消息对象身份缓存单条 token 合计。
+ * 徽标随流式增量重算，长会话里每次都要遍历全部消息；而流式只替换当前回复对象，
+ * 其余消息对象不变，命中缓存后每次重算只剩当前一条需要计算。WeakMap 不阻止旧消息回收。
+ */
+const tokenCache = new WeakMap<object, number>()
+
 /**
  * 单个会话的 token 合计（不做计价），用于会话头部的轻量徽标。
- * 只累加 usage 的三个字段，开销远小于含计价的 summarizeSession。
+ * 只累加 usage，开销远小于含计价的 summarizeSession。
  */
 export const sumSessionTokens = (session: Session): number => {
   let total = 0
@@ -115,12 +129,14 @@ export const sumSessionTokens = (session: Session): number => {
     if (message.role !== 'assistant' || !message.usage) {
       continue
     }
-    const usage = message.usage
-    total +=
-      usage.input_tokens +
-      (usage.cache_creation_input_tokens ?? 0) +
-      (usage.cache_read_input_tokens ?? 0) +
-      (usage.output_tokens ?? 0)
+    const cached = tokenCache.get(message)
+    if (cached !== undefined) {
+      total += cached
+      continue
+    }
+    const tokens = messageTokens(message.usage)
+    tokenCache.set(message, tokens)
+    total += tokens
   }
   return total
 }

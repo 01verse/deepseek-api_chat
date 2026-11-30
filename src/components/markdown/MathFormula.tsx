@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { useLazyVisible } from '../base/lazyVisible.js'
 import { ensureKatex, type Katex } from '../../services/markdown/katex.js'
 
 /** renderToString 外层包裹的标签，组件自己渲染外层，这里切掉 */
@@ -14,8 +15,11 @@ type MathHtmlResult = {
 
 const noop = () => {}
 
-/** KaTeX 渲染公式；出错时保留上次成功的结果（流式中公式未写完），没有则展示原文 */
-const useMathHtml = (input: string, isInline: boolean): MathHtmlResult => {
+/**
+ * KaTeX 渲染公式；出错时保留上次成功的结果（流式中公式未写完），没有则展示原文。
+ * 未进入视口时跳过排版，直接展示原文：长会话里公式多时首帧不必逐个同步排版。
+ */
+const useMathHtml = (input: string, isInline: boolean, visible: boolean): MathHtmlResult => {
   const previousResultRef = useRef<MathHtmlResult | null>(null)
   const katexRef = useRef(ensureKatex())
   const [katex, setKatex] = useState<Katex | null>(
@@ -29,7 +33,7 @@ const useMathHtml = (input: string, isInline: boolean): MathHtmlResult => {
   }, [])
 
   return useMemo((): MathHtmlResult => {
-    if (!katex) {
+    if (!katex || !visible) {
       return { html: input, renderMode: 'fallback' }
     }
     try {
@@ -43,25 +47,31 @@ const useMathHtml = (input: string, isInline: boolean): MathHtmlResult => {
     } catch {
       return previousResultRef.current ?? { html: input, renderMode: 'fallback' }
     }
-  }, [input, isInline, katex])
+  }, [input, isInline, katex, visible])
 }
 
 export const MathBlock = memo(function MathBlock({ value }: { value: string }) {
-  const { html, renderMode } = useMathHtml(value, false)
+  const { ref, visible } = useLazyVisible()
+  const { html, renderMode } = useMathHtml(value, false, visible)
   if (renderMode === 'fallback') {
-    return <p className="ds-markdown-paragraph">{html}</p>
+    return (
+      <p className="ds-markdown-paragraph" ref={ref}>
+        {html}
+      </p>
+    )
   }
   return (
-    <span className="katex-display ds-markdown-math">
+    <span className="katex-display ds-markdown-math" ref={ref}>
       <span className="katex" dangerouslySetInnerHTML={{ __html: html }}></span>
     </span>
   )
 })
 
 export const InlineMath = memo(function InlineMath({ value }: { value: string }) {
-  const { html, renderMode } = useMathHtml(value, true)
+  const { ref, visible } = useLazyVisible()
+  const { html, renderMode } = useMathHtml(value, true, visible)
   if (renderMode === 'fallback') {
-    return html
+    return <span ref={ref}>{html}</span>
   }
-  return <span className="katex" dangerouslySetInnerHTML={{ __html: html }}></span>
+  return <span className="katex" ref={ref} dangerouslySetInnerHTML={{ __html: html }}></span>
 })

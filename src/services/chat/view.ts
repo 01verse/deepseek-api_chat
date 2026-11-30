@@ -151,14 +151,33 @@ class SourceRegistry {
   }
 }
 
+type TextBlockLike = { text: string; citations?: TextCitation[] }
+
+/**
+ * 单个文本块的静态拆分结果，与引用编号无关，可以按 block 对象直接缓存：
+ * head 是正文（有引用时去掉尾部空白），tail 是被去掉的尾部空白。
+ * 流式期间只有最后一块在变，前面的块对象不变，缓存命中后无需重复 trimEnd/slice。
+ * WeakMap 不阻止旧消息回收。
+ */
+const textSplitCache = new WeakMap<TextBlockLike, { text: string; head: string; tail: string }>()
+
+const splitTextBlock = (block: TextBlockLike, hasCitation: boolean) => {
+  const cached = textSplitCache.get(block)
+  if (cached && cached.text === block.text) {
+    return cached
+  }
+  const head = hasCitation ? block.text.trimEnd() : block.text
+  const split = { text: block.text, head, tail: block.text.slice(head.length) }
+  textSplitCache.set(block, split)
+  return split
+}
+
 /**
  * 文本块拼成一份 markdown：服务端在挂过引用的块之后另起新块，引用位置即块尾。
  * 引用之后的空白（含换行）仍留在被引用的块里，所以 [citation:N] 插在块尾空白之前。
+ * 引用编号依赖来源登记顺序，因此每次仍然遍历后再按编号拼装，但拆分结果已按块缓存。
  */
-const joinTextBlocks = (
-  blocks: { text: string; citations?: TextCitation[] }[],
-  registry: SourceRegistry
-) => {
+const joinTextBlocks = (blocks: TextBlockLike[], registry: SourceRegistry) => {
   let markdown = ''
   let text = ''
   for (const block of blocks) {
@@ -170,12 +189,12 @@ const joinTextBlocks = (
         indexes.add(source.index)
       }
     }
-    const body = indexes.size > 0 ? block.text.trimEnd() : block.text
-    markdown += body
+    const { head, tail } = splitTextBlock(block, indexes.size > 0)
+    markdown += head
     for (const index of indexes) {
       markdown += `[citation:${index}]`
     }
-    markdown += block.text.slice(body.length)
+    markdown += tail
   }
   return { markdown, text }
 }
