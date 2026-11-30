@@ -81,17 +81,40 @@ TRUST_PROXY=1
 `ALLOWED_ORIGINS` 必须保留 `https://localhost`（App 内 WebView 的来源）。
 `PROVISIONAL_HOURS=0` 可关闭临时授权，此时订单必须先导入后台才能领取。
 
-### PM2 常驻
+### 常驻运行（systemd）
+
+**本机实际使用 systemd，不是 PM2。** 在服务器上执行 `pm2 restart` 会报 `command not found`。
 
 ```bash
-npm install -g pm2
-cd /www/wwwroot/activate.01cosmos.top/app
-pm2 start src/index.mjs --name zero-universe-license
-pm2 save
-pm2 startup
+systemctl status zero-universe-license    # 查看状态
+systemctl restart zero-universe-license   # 重启（改 .env 后必须执行）
+journalctl -u zero-universe-license -n 30 --no-pager   # 看日志
 ```
 
-也可以用宝塔的「Node 项目」/「PM2 管理器」，启动文件填 `src/index.mjs`，运行目录填上面的 app 目录。
+对应的 unit 文件 `/etc/systemd/system/zero-universe-license.service`：
+
+```ini
+[Unit]
+Description=Zero Universe License Server
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/www/wwwroot/activate.01cosmos.top/app
+ExecStart=/usr/bin/node src/index.mjs
+Restart=always
+RestartSec=3
+User=www
+Group=www
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+```
+
+> 注意 `User=www`：`.env` 和 `data/` 必须对 `www` 可读可写，否则服务启动即失败。
+> 新建 unit 后需要 `systemctl daemon-reload && systemctl enable --now zero-universe-license`。
 
 ## 四、宝塔站点与反向代理
 
@@ -212,15 +235,37 @@ pm2 startup
    `download.01cosmos.top/01zy/DeepSeekapi-1.0.7.apk`。
    **文件名必须带版本号**，否则无法区分新旧，也无法安全清理旧版本。
 
-4. 在后台「版本发布」填写新版本号与下载地址并保存。保存后线上 `/api/release` 立刻返回新版本。
+4. 在后台「版本发布」填写版本号与**下载地址**并保存。保存后线上 `/api/release` 立刻返回新版本。
+
+   > 🚨 **下载地址必须填又拍云上的真实 APK 路径，不能填 `/api/download`。**
+   >
+   > 正确：`https://download.01cosmos.top/01zy/DeepSeekapi-1.0.8.apk`
+   > 错误：`https://activate.01cosmos.top/api/download`
+   >
+   > 原因：`/api/download` 会自己 302 到「`downloadUrl` + 签名」。如果 `downloadUrl`
+   > 就是它自己，就会无限跳转，浏览器报 **`ERR_TOO_MANY_REDIRECTS`**（重定向次数过多）。
+   >
+   > 还有一个陷阱：后台界面和 `/api/release` 里显示的下载地址永远是
+   > `${PUBLIC_ORIGIN}/api/download`，因为 `publicRelease()`（`src/store.mjs`）**故意
+   > 不对外暴露真实直链**。所以**照抄界面上显示的地址是错误的**，
+   > 必须填又拍云的真实路径。想确认实际存了什么，直接看服务器上
+   > `data/license.json` 的 `release.downloadUrl`。
 
 5. 验证（三处版本应当一致）：
 
    ```bash
-   curl https://activate.01cosmos.top/api/release        # 应返回新版本号
-   curl -sI https://activate.01cosmos.top/api/download    # 302 目标应为新 APK
+   # 版本号
+   curl -s https://activate.01cosmos.top/api/release
+
+   # 跳转目标应是又拍云真实地址，且只有 1 跳
+   curl -sI https://activate.01cosmos.top/api/download | grep -i location
+
+   # 端到端：必须能完整下载，redirects 应为 1
+   curl -sSL -o /tmp/t.apk -w 'status=%{http_code} size=%{size_download} redirects=%{num_redirects}\n' \
+     https://activate.01cosmos.top/api/download
    ```
 
+   `redirects` 若远大于 1 或报 `ERR_TOO_MANY_REDIRECTS`，就是第 4 步的地址填错了。
    最后在 App 里点「设置 → 关于 → 检查更新」，确认能弹出更新提示。
 
 旧版本 App 的下一次心跳会收到更新提示。若要强制淘汰旧版，勾选「强制更新」。
@@ -240,11 +285,44 @@ pm2 startup
 这两个地址**只服务于 App 内的更新流程**，没有网页下载页，也不需要下载口令：
 
 - 请求后立即 302 到又拍云直链，链接带 `_upt` 签名，默认 **10 分钟失效**，过期需重新请求；
-- 每次请求计入**单 IP 限额**（`DOWNLOAD_MAX` / `DOWNLOAD_WINDOW_MINUTES`，当前为每 10 小时 3 次）；
-  这两项**只在启动时读取**，修改后必须 `pm2 restart zero-universe-license` 才生效，
-  重启同时会清空全部计数（计数保存在内存中）；
-- 限额按**版本号隔离计数**，并在每次发布新版本时自动清零——用户今天下载过 1.0.6，当晚发布 1.0.7 后他依然能正常下载，不会被旧版本的计数挡住；
+- 每次请求计入**单 IP 限额**（`DOWNLOAD_MAX` / `DOWNLOAD_WINDOW_MINUTES`）；
+- 限额按**版本号隔离计数**，并在每次发布新版本时自动清零——用户今天下载过 1.0.7，当晚发布 1.0.8 后他依然能正常下载，不会被旧版本的计数挡住；
 - 真实的又拍云裸直链不对外公开，没有签名会被 CDN 直接拒绝（403），因此无法被长期盗用。
+
+#### ⚠️ 限额是按「HTTP 请求」计，不是按「下载次数」计
+
+这是最容易设错的地方。`DOWNLOAD_MAX=3` 的**真实含义是 3 个 HTTP 请求**，不是 3 次下载。
+
+一次正常的 App 内更新，浏览器/下载器会发出多个请求：先 `GET /api/download` 拿签名，
+再对签名地址发 `HEAD` 探大小、发多个 `GET` 试探断点续传。**每个请求都扣 1 次配额**。
+实测一次下载就可能产生 **5–10 个请求**，所以：
+
+| 配置 | 实际效果 |
+| --- | --- |
+| `DOWNLOAD_MAX=3` | ❌ 一次下载就可能把自己锁 10 小时 |
+| `DOWNLOAD_MAX=100` | ✅ 当前线上值，足够覆盖并发探测，不会误伤 |
+
+**建议值：`DOWNLOAD_MAX=100`，窗口 `600` 分钟（10 小时）。**
+不要把 `DOWNLOAD_MAX` 设成个位数——那不是"限制次数"，是"禁止下载"。
+
+真正防滥用靠的是签名机制（裸链 403、10 分钟过期），IP 限额只是兜底。
+
+#### 改限额后必须重启才生效
+
+`DOWNLOAD_MAX` / `DOWNLOAD_WINDOW_MINUTES` **只在进程启动时读取一次**，没有热加载。
+
+```bash
+# 本机实际用 systemd 管理（不是 PM2，pm2 restart 会报 command not found）
+systemctl restart zero-universe-license
+systemctl is-active zero-universe-license   # 应为 active
+```
+
+重启同时会清空全部计数（计数保存在内存中）。只想清空计数而不改配置时，
+用后台重新保存一次相同的版本信息也能触发 `releaseBuckets.clear()`。
+
+> 改 `.env` 时注意换行符。若从 Windows 复制内容过去，行尾可能混入 `\r`，
+> 变成 `DOWNLOAD_MAX=3\r`，导致解析异常且 `grep`/`sed` 匹配不上。
+> 改完用 `cat -A .env | grep DOWNLOAD` 检查，每行应以 `$` 结尾，不能出现 `^M$`。
 
 > ⚠️ **不要把 APK 放进站点目录。** `activate.01cosmos.top` 的 Nginx 曾经配置过
 > `location /download/ { root ... }` 用来直接托管 APK，结果 `/download/DeepSeekapi-1.0.1.apk`
@@ -280,6 +358,13 @@ npm start
 ## 九、常见问题
 
 - **App 提示网络异常**：检查域名解析、HTTPS 证书、反向代理是否指向 8790，以及 `ALLOWED_ORIGINS` 是否包含 `https://localhost`。
+- **下载时报 `ERR_TOO_MANY_REDIRECTS`（重定向次数过多）**：`release.downloadUrl` 被填成了
+  `/api/download` 自己，导致 302 死循环。改为又拍云真实路径
+  （如 `https://download.01cosmos.top/01zy/DeepSeekapi-1.0.8.apk`）。
+  注意后台界面显示的地址永远是 `/api/download`（`publicRelease()` 故意隐藏真实直链），
+  **不能照抄**；要确认实际值请直接看服务器上的 `data/license.json`。
+- **下载提示「下载过于频繁」**：`DOWNLOAD_MAX` 设得太小。它按 HTTP 请求计数，
+  一次下载会产生多个请求，建议设为 `100`。改完需 `systemctl restart zero-universe-license`。
 - **后台登录一直跳回登录页**：`COOKIE_SECURE=true` 时必须使用 HTTPS 访问后台。
 - **领取提示「请填写下单账号昵称」**：订单需要昵称核验。让买家在激活页填写下单账号昵称，而不是随便输入。
 - **领取提示「订单号与昵称不匹配」**：昵称和卖家导入的记录不一致。核对小红书订单列表中的买家昵称；如果确认是本人，作者可在后台强制通过。
